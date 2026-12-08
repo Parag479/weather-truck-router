@@ -6,6 +6,9 @@ backend/.env
 !.env.example
 !backend/.env.example
 
+# Local agent instructions (keep local, do not push)
+AGENTS.md
+
 # Python / Django
 __pycache__/
 *.py[cod]
