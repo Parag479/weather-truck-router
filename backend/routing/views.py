@@ -7,12 +7,14 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from routing.services.evaluator import evaluate_routes_with_weather
 from routing.services.tomtom import (
     TomTomConfigError,
     TomTomUpstreamError,
     fetch_truck_routes,
     geocode_place,
 )
+from routing.services.weather import OpenMeteoUpstreamError
 
 ALLOWED_INTERVALS = {10, 25, 50}
 
@@ -97,7 +99,7 @@ def routes_view(request):
         return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
     try:
-        routes = fetch_truck_routes(
+        raw_routes = fetch_truck_routes(
             origin_lat=origin["lat"],
             origin_lon=origin["lon"],
             dest_lat=destination["lat"],
@@ -105,10 +107,18 @@ def routes_view(request):
             load_lb=load_weight_lb,
             depart_at=departure_dt,
         )
+        ranked_routes, _ = evaluate_routes_with_weather(
+            raw_routes=raw_routes,
+            departure_dt=departure_dt,
+            load_weight_lb=load_weight_lb,
+            sample_interval_miles=sample_interval_miles,
+        )
     except TomTomConfigError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-    except TomTomUpstreamError as exc:
+    except (TomTomUpstreamError, OpenMeteoUpstreamError) as exc:
         return Response({"error": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+
+    recommended_id = ranked_routes[0]["id"] if ranked_routes else None
 
     return Response(
         {
@@ -117,6 +127,7 @@ def routes_view(request):
             "departure_time": departure_dt.isoformat(),
             "load_weight_lb": load_weight_lb,
             "sample_interval_miles": sample_interval_miles,
-            "routes": routes,
+            "recommended_route_id": recommended_id,
+            "routes": ranked_routes,
         }
     )
