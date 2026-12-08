@@ -139,9 +139,9 @@ export default function MapView({
         source: "corridor-heatmap-source",
         layout: { visibility: "none" },
         paint: {
-          "heatmap-weight": ["coalesce", ["get", "weight"], 0.2],
-          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 3, 1.1, 10, 2.2],
-          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 3, 20, 7, 36, 11, 52],
+          "heatmap-weight": ["coalesce", ["get", "weight"], 0.12],
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 3, 0.85, 7, 1.15, 11, 1.5],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 3, 18, 7, 30, 11, 46],
           "heatmap-opacity": 0.72,
           "heatmap-color": [
             "interpolate",

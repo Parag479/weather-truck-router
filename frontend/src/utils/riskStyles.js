@@ -17,13 +17,81 @@ export const RISK_COLORS = {
 };
 
 export const RISK_WEIGHTS = {
-  Low: 0.15,
-  Moderate: 0.4,
-  High: 0.65,
-  Severe: 0.85,
+  Low: 0.1,
+  Moderate: 0.38,
+  High: 0.64,
+  Severe: 0.86,
   "No Travel": 1.0,
-  unknown: 0.3,
+  unknown: 0.12,
 };
+
+const RISK_PRIORITY = {
+  unknown: 0,
+  Low: 1,
+  Moderate: 2,
+  High: 3,
+  Severe: 4,
+  "No Travel": 5,
+};
+
+export function formatOffsetTime(baseTimeUtc, hourOffset) {
+  if (!baseTimeUtc) return `+${hourOffset}h`;
+  const baseMs = Date.parse(baseTimeUtc);
+  if (Number.isNaN(baseMs)) return `+${hourOffset}h`;
+  const target = new Date(baseMs + hourOffset * 3600 * 1000);
+  const formatted = target.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `+${hourOffset}h • ${formatted}`;
+}
+
+export function buildHeatmapGeoJson(corridorHeatmap, hourOffset) {
+  if (!corridorHeatmap || !Array.isArray(corridorHeatmap.points)) {
+    return { type: "FeatureCollection", features: [] };
+  }
+  const maxHour = corridorHeatmap.max_hour ?? 48;
+  const clampedHour = Math.max(0, Math.min(maxHour, Math.round(hourOffset)));
+
+  return {
+    type: "FeatureCollection",
+    features: corridorHeatmap.points.map((pt) => {
+      const risk = pt.risks?.[clampedHour] || "unknown";
+      return {
+        type: "Feature",
+        properties: {
+          risk,
+          weight: RISK_WEIGHTS[risk] ?? RISK_WEIGHTS.unknown,
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [pt.lon, pt.lat],
+        },
+      };
+    }),
+  };
+}
+
+export function getPeakRiskForHour(corridorHeatmap, hourOffset) {
+  if (!corridorHeatmap || !Array.isArray(corridorHeatmap.points) || corridorHeatmap.points.length === 0) {
+    return "unknown";
+  }
+  const maxHour = corridorHeatmap.max_hour ?? 48;
+  const clampedHour = Math.max(0, Math.min(maxHour, Math.round(hourOffset)));
+  let peak = "Low";
+  let hasKnown = false;
+
+  for (const pt of corridorHeatmap.points) {
+    const risk = pt.risks?.[clampedHour] || "unknown";
+    if (risk !== "unknown") hasKnown = true;
+    if ((RISK_PRIORITY[risk] ?? 0) > (RISK_PRIORITY[peak] ?? 0)) {
+      peak = risk;
+    }
+  }
+  return hasKnown ? peak : "unknown";
+}
 
 export function formatDuration(seconds) {
   if (seconds == null || Number.isNaN(Number(seconds))) return "—";

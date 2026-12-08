@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Truck } from "lucide-react";
+import HeatmapControls from "./components/HeatmapControls";
 import LocationInput from "./components/LocationInput";
 import MapView from "./components/MapView";
 import RouteSummaryCard from "./components/RouteSummaryCard";
 import { analyzeRoutes } from "./utils/api";
-import { RISK_COLORS, formatEta } from "./utils/riskStyles";
+import { RISK_COLORS, buildHeatmapGeoJson, formatEta } from "./utils/riskStyles";
 
 function getDefaultLocalDateTime() {
   const now = new Date();
@@ -25,16 +26,37 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [selectedRouteId, setSelectedRouteId] = useState(null);
 
+  const [forecastHour, setForecastHour] = useState(0);
+  const [showHeatmap, setShowHeatmap] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
+
   const routes = result?.routes || [];
+  const corridorHeatmap = result?.corridor_heatmap || null;
 
   const selectedRoute = useMemo(
     () => routes.find((r) => r.id === selectedRouteId) || routes[0] || null,
     [routes, selectedRouteId]
   );
 
+  // Purely client-side memoized GeoJSON generation: zero API calls on slider move
+  const heatmapGeoJson = useMemo(
+    () => buildHeatmapGeoJson(corridorHeatmap, forecastHour),
+    [corridorHeatmap, forecastHour]
+  );
+
+  useEffect(() => {
+    if (!isPlaying || !showHeatmap || !corridorHeatmap) return;
+    const maxHour = corridorHeatmap.max_hour ?? 48;
+    const timer = setInterval(() => {
+      setForecastHour((prev) => (prev >= maxHour ? 0 : prev + 1));
+    }, 350);
+    return () => clearInterval(timer);
+  }, [isPlaying, showHeatmap, corridorHeatmap]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setIsPlaying(false);
 
     const weightNum = Number(loadWeightLb);
     if (!Number.isFinite(weightNum) || weightNum < 0) {
@@ -69,6 +91,8 @@ export default function App() {
       setSelectedRouteId(
         data.recommended_route_id || data.routes?.[0]?.id || null
       );
+      setForecastHour(0);
+      setShowHeatmap(true);
     } catch (err) {
       setError(err.message || "Failed to analyze truck routes.");
     } finally {
@@ -83,7 +107,7 @@ export default function App() {
           <Truck size={22} />
           <div>
             <h1>Spotter Weather-Aware Truck Router</h1>
-            <p>Route safety &amp; ETA forecast analysis</p>
+            <p>Route safety, ETA forecast &amp; 0–48h corridor heatmap</p>
           </div>
         </div>
       </header>
@@ -235,6 +259,23 @@ export default function App() {
             routes={routes}
             selectedRouteId={selectedRoute?.id || null}
             onSelectRoute={setSelectedRouteId}
+            heatmapGeoJson={heatmapGeoJson}
+            showHeatmap={showHeatmap}
+          />
+          <HeatmapControls
+            corridorHeatmap={corridorHeatmap}
+            forecastHour={forecastHour}
+            onHourChange={(hour) => {
+              setIsPlaying(false);
+              setForecastHour(hour);
+            }}
+            showHeatmap={showHeatmap}
+            onToggleHeatmap={(checked) => {
+              setShowHeatmap(checked);
+              if (!checked) setIsPlaying(false);
+            }}
+            isPlaying={isPlaying}
+            onTogglePlay={() => setIsPlaying((prev) => !prev)}
           />
         </section>
       </main>

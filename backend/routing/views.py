@@ -107,7 +107,7 @@ def routes_view(request):
             load_lb=load_weight_lb,
             depart_at=departure_dt,
         )
-        ranked_routes, _ = evaluate_routes_with_weather(
+        ranked_routes, corridor_heatmap = evaluate_routes_with_weather(
             raw_routes=raw_routes,
             departure_dt=departure_dt,
             load_weight_lb=load_weight_lb,
@@ -129,5 +129,6 @@ def routes_view(request):
             "sample_interval_miles": sample_interval_miles,
             "recommended_route_id": recommended_id,
             "routes": ranked_routes,
+            "corridor_heatmap": corridor_heatmap,
         }
     )

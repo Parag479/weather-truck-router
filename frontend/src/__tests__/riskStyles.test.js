@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   RISK_COLORS,
+  RISK_WEIGHTS,
   buildCheckpointsGeoJson,
+  buildHeatmapGeoJson,
   buildRoutesGeoJson,
   computeRouteBounds,
   formatDuration,
+  getPeakRiskForHour,
 } from "../utils/riskStyles";
 
 describe("riskStyles helpers", () => {
@@ -71,5 +74,26 @@ describe("riskStyles helpers", () => {
       [-89.4, 41.88],
       [-87.63, 43.07],
     ]);
+  });
+
+  it("builds 0-48h heatmap GeoJSON and peak risk purely client-side", () => {
+    const corridorHeatmap = {
+      base_time_utc: "2026-12-08T12:00:00+00:00",
+      max_hour: 48,
+      points: [
+        { lat: 41.88, lon: -87.63, risks: ["Low", "High", "No Travel"] },
+        { lat: 43.07, lon: -89.4, risks: ["Moderate", "Low", "unknown"] },
+      ],
+    };
+
+    const h0 = buildHeatmapGeoJson(corridorHeatmap, 0);
+    expect(h0.features).toHaveLength(2);
+    expect(h0.features[0].properties.weight).toBe(RISK_WEIGHTS.Low);
+    expect(getPeakRiskForHour(corridorHeatmap, 0)).toBe("Moderate");
+
+    const h2 = buildHeatmapGeoJson(corridorHeatmap, 2);
+    expect(h2.features[0].properties.risk).toBe("No Travel");
+    expect(h2.features[0].properties.weight).toBe(RISK_WEIGHTS["No Travel"]);
+    expect(getPeakRiskForHour(corridorHeatmap, 2)).toBe("No Travel");
   });
 });

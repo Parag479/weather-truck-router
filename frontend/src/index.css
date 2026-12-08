@@ -507,6 +507,108 @@ body {
   border-top: 1px solid #e2e8f0;
 }
 
+.heatmap-panel {
+  position: absolute;
+  top: 0.9rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 5.5rem));
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0.65rem 0.9rem;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.heatmap-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.heatmap-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.heatmap-icon {
+  color: #ea580c;
+}
+
+.heatmap-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.heatmap-peak-badge {
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+}
+
+.heatmap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.heatmap-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.play-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.play-btn:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.play-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.forecast-slider {
+  flex: 1;
+  accent-color: #0f766e;
+  cursor: pointer;
+}
+
+.forecast-time-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f172a;
+  min-width: 145px;
+  text-align: right;
+}
+
 @media (max-width: 900px) {
   .app-shell {
     height: auto;
