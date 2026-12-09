@@ -4,6 +4,7 @@ Open-Meteo hourly weather forecast client (wind in mph, rain & snow in inches).
 
 from __future__ import annotations
 
+import time
 from typing import Any, Sequence
 
 import requests
@@ -11,7 +12,10 @@ import requests
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 CM_PER_INCH = 2.54
 MM_PER_INCH = 25.4
-BATCH_SIZE = 40
+BATCH_SIZE = 50
+CACHE_TTL_SECONDS = 1800
+
+_FORECAST_CACHE: dict[tuple[float, float, int], tuple[float, dict[str, dict[str, float | None]]]] = {}
 
 
 class OpenMeteoUpstreamError(Exception):
@@ -64,22 +68,35 @@ def _parse_location_forecast(item: dict[str, Any]) -> dict[str, dict[str, float 
 
 def fetch_hourly_forecasts(
     points: Sequence[tuple[float, float]],
-    forecast_days: int = 7,
+    forecast_days: int = 4,
     timeout: int = 20,
 ) -> list[dict[str, dict[str, float | None]]]:
     """
     Fetch hourly Open-Meteo forecasts (wind_speed_10m in mph, rain & snowfall in inch)
-    for a sequence of (lat, lon) tuples. Returns one hour_map per input point.
+    for a sequence of (lat, lon) tuples, with a 30-minute in-memory TTL cache.
     """
     if not points:
         return []
 
-    results: list[dict[str, dict[str, float | None]]] = []
+    now = time.monotonic()
+    cached_results: dict[int, dict[str, dict[str, float | None]]] = {}
+    missing_indices: list[int] = []
+    missing_points: list[tuple[float, float]] = []
 
-    for start in range(0, len(points), BATCH_SIZE):
-        chunk = points[start : start + BATCH_SIZE]
-        latitudes = ",".join(f"{lat:.5f}" for lat, _ in chunk)
-        longitudes = ",".join(f"{lon:.5f}" for _, lon in chunk)
+    for idx, (lat, lon) in enumerate(points):
+        cache_key = (round(float(lat), 2), round(float(lon), 2), int(forecast_days))
+        entry = _FORECAST_CACHE.get(cache_key)
+        if entry and (now - entry[0]) < CACHE_TTL_SECONDS:
+            cached_results[idx] = entry[1]
+        else:
+            missing_indices.append(idx)
+            missing_points.append((float(lat), float(lon)))
+
+    fetched: list[dict[str, dict[str, float | None]]] = []
+    for start in range(0, len(missing_points), BATCH_SIZE):
+        chunk = missing_points[start : start + BATCH_SIZE]
+        latitudes = ",".join(f"{lat:.4f}" for lat, _ in chunk)
+        longitudes = ",".join(f"{lon:.4f}" for _, lon in chunk)
 
         params = {
             "latitude": latitudes,
@@ -108,14 +125,19 @@ def fetch_hourly_forecasts(
                     f"Open-Meteo returned {len(payload)} locations for {len(chunk)} requested points."
                 )
             for item in payload:
-                results.append(_parse_location_forecast(item))
+                fetched.append(_parse_location_forecast(item))
         elif isinstance(payload, dict):
             if len(chunk) != 1:
                 raise OpenMeteoUpstreamError(
                     "Open-Meteo returned a single object for a multi-point request."
                 )
-            results.append(_parse_location_forecast(payload))
+            fetched.append(_parse_location_forecast(payload))
         else:
             raise OpenMeteoUpstreamError("Unexpected response format from Open-Meteo API.")
 
-    return results
+    for orig_idx, (lat, lon), forecast_map in zip(missing_indices, missing_points, fetched):
+        cache_key = (round(float(lat), 2), round(float(lon), 2), int(forecast_days))
+        _FORECAST_CACHE[cache_key] = (now, forecast_map)
+        cached_results[orig_idx] = forecast_map
+
+    return [cached_results[i] for i in range(len(points))]

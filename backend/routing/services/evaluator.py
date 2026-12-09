@@ -15,7 +15,8 @@ from routing.services.weather import fetch_hourly_forecasts
 
 
 def _coord_key(lat: float, lon: float) -> tuple[float, float]:
-    return (round(float(lat), 2), round(float(lon), 2))
+    # 0.1 degree (~7 mi) matches Open-Meteo's ~9-11km grid and cuts quota usage ~80%
+    return (round(float(lat), 1), round(float(lon), 1))
 
 
 def evaluate_routes_with_weather(

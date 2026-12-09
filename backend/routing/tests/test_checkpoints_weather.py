@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from routing.risk import RISK_NO_TRAVEL, RISK_SEVERE, RISK_UNKNOWN
 from routing.services.checkpoints import haversine_miles, round_to_nearest_utc_hour, sample_route_checkpoints
 from routing.services.evaluator import evaluate_routes_with_weather
-from routing.services.weather import OpenMeteoUpstreamError, fetch_hourly_forecasts
+from routing.services.weather import OpenMeteoUpstreamError, _FORECAST_CACHE, fetch_hourly_forecasts
 
 
 class CheckpointSamplingTests(SimpleTestCase):
@@ -41,6 +41,9 @@ class CheckpointSamplingTests(SimpleTestCase):
 
 
 class WeatherAndEvaluationTests(SimpleTestCase):
+    def setUp(self):
+        _FORECAST_CACHE.clear()
+
     @patch("routing.services.weather.requests.get")
     def test_open_meteo_converts_snow_cm_to_inch(self, mock_get):
         resp = MagicMock()
@@ -74,6 +77,25 @@ class WeatherAndEvaluationTests(SimpleTestCase):
         mock_get.return_value = resp
         with self.assertRaises(OpenMeteoUpstreamError):
             fetch_hourly_forecasts([(40.0, -90.0)])
+
+    @patch("routing.services.weather.requests.get")
+    def test_open_meteo_cache_avoids_duplicate_requests(self, mock_get):
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.ok = True
+        resp.json.return_value = {
+            "hourly_units": {"wind_speed_10m": "mp/h", "rain": "inch", "snowfall": "inch"},
+            "hourly": {
+                "time": ["2026-12-08T12:00"],
+                "wind_speed_10m": [15.0],
+                "rain": [0.0],
+                "snowfall": [0.0],
+            },
+        }
+        mock_get.return_value = resp
+        fetch_hourly_forecasts([(40.0, -90.0)])
+        fetch_hourly_forecasts([(40.0, -90.0)])
+        self.assertEqual(mock_get.call_count, 1)
 
     @patch("routing.services.evaluator.fetch_hourly_forecasts")
     def test_evaluate_routes_ranks_and_handles_missing_hours(self, mock_fetch):
